@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tic Tac Toe vs Computer</title>
+  <style>
+    /* ── CSS Variables ── */
+    :root {
+      --bg:          linear-gradient(135deg, #3d0066 0%, #6b21a8 35%, #312e81 70%, #1e3a5f 100%);
+      --card:        rgba(255,255,255,0.09);
+      --card-border: rgba(255,255,255,0.15);
+      --card-shadow: 0 32px 80px rgba(0,0,0,0.55);
+      --text:        #fdf4ff;
+      --muted:       rgba(253,244,255,0.50);
+      --cell:        rgba(255,255,255,0.05);
+      --cell-border: rgba(255,255,255,0.12);
+      --cell-hover:  rgba(255,255,255,0.12);
+      --score-bg:    rgba(255,255,255,0.08);
+      --diff-active: rgba(255,107,157,0.14);
+      --x:  #ff6b9d;
+      --o:  #a78bfa;
+    }
+
+    [data-theme="light"] {
+      --bg:          linear-gradient(135deg, #fce7f3 0%, #e9d5ff 40%, #ddd6fe 70%, #bfdbfe 100%);
+      --card:        rgba(255,255,255,0.76);
+      --card-border: rgba(168,85,247,0.25);
+      --card-shadow: 0 32px 80px rgba(100,30,180,0.18);
+      --text:        #2d0052;
+      --muted:       rgba(45,0,82,0.50);
+      --cell:        rgba(255,255,255,0.55);
+      --cell-border: rgba(168,85,247,0.20);
+      --cell-hover:  rgba(168,85,247,0.10);
+      --score-bg:    rgba(168,85,247,0.08);
+      --diff-active: rgba(168,85,247,0.12);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      padding: 16px;
+      transition: background 0.5s;
+      overflow: hidden;
+    }
+
+    /* ── Background sparkles ── */
+    #sparkles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Floating controls ── */
+    .controls {
+      position: fixed;
+      top: 18px; right: 18px;
+      display: flex;
+      gap: 8px;
+      z-index: 200;
+    }
+
+    .icon-btn {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      backdrop-filter: blur(14px);
+      font-size: 20px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--text);
+      transition: transform 0.2s, background 0.3s;
+    }
+    .icon-btn:hover  { transform: scale(1.12); }
+    .icon-btn:active { transform: scale(0.95); }
+
+    /* ── Card ── */
+    .card {
+      position: relative;
+      z-index: 10;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 28px;
+      padding: 32px 34px 36px;
+      box-shadow: var(--card-shadow);
+      backdrop-filter: blur(24px);
+      max-width: 440px;
+      width: 100%;
+      transition: background 0.5s, border-color 0.5s, box-shadow 0.5s;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: clamp(1.5rem, 5vw, 2rem);
+      font-weight: 900;
+      color: var(--text);
+      letter-spacing: -0.3px;
+      margin-bottom: 20px;
+    }
+
+    /* ── Difficulty selector ── */
+    .diff-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .diff-btn {
+      flex: 1;
+      padding: 8px 4px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      background: var(--score-bg);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .diff-btn:hover { color: var(--text); }
+    .diff-btn.active {
+      border-color: var(--x);
+      color: var(--x);
+      background: var(--diff-active);
+    }
+
+    /* ── Scoreboard ── */
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .score-box {
+      background: var(--score-bg);
+      border: 1px solid var(--cell-border);
+      border-radius: 14px;
+      padding: 12px 6px;
+      text-align: center;
+      transition: background 0.4s;
+    }
+
+    .score-label {
+      font-size: 0.67rem;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .score-num {
+      font-size: clamp(1.6rem, 5vw, 2rem);
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .you-box  .score-num { color: var(--x); }
+    .cpu-box  .score-num { color: var(--o); }
+    .draw-box .score-num { color: var(--muted); }
+
+    /* ── Status ── */
+    .status {
+      text-align: center;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text);
+      min-height: 1.8em;
+      margin-bottom: 18px;
+    }
+    .cx { color: var(--x); }
+    .co { color: var(--o); }
+
+    /* ── Board ── */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .cell {
+      aspect-ratio: 1;
+      background: var(--cell);
+      border: 2px solid var(--cell-border);
+      border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.2s, border-color 0.2s, transform 0.1s;
+      user-select: none;
+    }
+
+    /* Locked = CPU thinking or game over */
+    .cell.locked { cursor: default; }
+    .cell:not(.taken):not(.locked):hover  { background: var(--cell-hover); }
+    .cell:not(.taken):not(.locked):active { transform: scale(0.93); }
+
+    /* Ghost X preview — only shows when cell is unlocked (player's turn) */
+    .cell:not(.taken):not(.locked)::before {
+      content: 'X';
+      position: absolute;
+      inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: clamp(2.2rem, 8vw, 3rem);
+      font-weight: 900;
+      color: var(--x);
+      opacity: 0;
+      transition: opacity 0.15s;
+      pointer-events: none;
+    }
+    .cell:not(.taken):not(.locked):hover::before { opacity: 0.20; }
+
+    /* Placed mark */
+    .mark {
+      display: block;
+      font-size: clamp(2.2rem, 8vw, 3rem);
+      font-weight: 900;
+      line-height: 1;
+    }
+    .cell.x .mark { color: var(--x); animation: popIn   0.28s cubic-bezier(0.34,1.56,0.64,1); }
+    .cell.o .mark { color: var(--o); animation: slideIn 0.34s cubic-bezier(0.34,1.20,0.64,1); }
+
+    @keyframes popIn {
+      from { transform: scale(0) rotate(-12deg); opacity: 0; }
+      to   { transform: scale(1) rotate(0deg);   opacity: 1; }
+    }
+    @keyframes slideIn {
+      from { transform: scale(0) translateY(-10px); opacity: 0; }
+      to   { transform: scale(1) translateY(0);     opacity: 1; }
+    }
+
+    /* Winning cells */
+    .cell.winner.x {
+      background: rgba(255,107,157,0.18);
+      border-color: var(--x);
+      animation: glowX 1.3s ease-in-out infinite alternate;
+    }
+    .cell.winner.o {
+      background: rgba(167,139,250,0.18);
+      border-color: var(--o);
+      animation: glowO 1.3s ease-in-out infinite alternate;
+    }
+
+    @keyframes glowX {
+      from { transform: scale(1.00); box-shadow: 0 0 16px rgba(255,107,157,0.40); }
+      to   { transform: scale(1.07); box-shadow: 0 0 36px rgba(255,107,157,0.78); }
+    }
+    @keyframes glowO {
+      from { transform: scale(1.00); box-shadow: 0 0 16px rgba(167,139,250,0.40); }
+      to   { transform: scale(1.07); box-shadow: 0 0 36px rgba(167,139,250,0.78); }
+    }
+
+    /* ── Play Again ── */
+    .play-again {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #ff6b9d 0%, #a855f7 50%, #818cf8 100%);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s;
+      animation: fadeUp 0.38s ease;
+    }
+    .play-again:hover  { opacity: 0.88; transform: translateY(-2px); }
+    .play-again:active { transform: scale(0.97); }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .hidden { display: none !important; }
+
+    /* ── Confetti canvas ── */
+    #confetti {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 400px) {
+      .card  { padding: 20px 14px 24px; border-radius: 20px; }
+      .board { gap: 7px; }
+      .cell  { border-radius: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="sparkles"></canvas>
+<canvas id="confetti"></canvas>
+
+<div class="controls">
+  <button class="icon-btn" id="themeBtn" aria-label="Toggle theme">🌙</button>
+</div>
+
+<div class="card">
+  <h1>Tic Tac Toe</h1>
+
+  <!-- Difficulty -->
+  <div class="diff-row">
+    <button class="diff-btn" data-diff="easy">Easy</button>
+    <button class="diff-btn active" data-diff="medium">Medium</button>
+    <button class="diff-btn" data-diff="hard">Hard</button>
+  </div>
+
+  <!-- Score -->
+  <div class="scoreboard">
+    <div class="score-box you-box">
+      <div class="score-label">You</div>
+      <div class="score-num" id="sYou">0</div>
+    </div>
+    <div class="score-box draw-box">
+      <div class="score-label">Draw</div>
+      <div class="score-num" id="sDraw">0</div>
+    </div>
+    <div class="score-box cpu-box">
+      <div class="score-label">CPU</div>
+      <div class="score-num" id="sCPU">0</div>
+    </div>
+  </div>
+
+  <p class="status" id="status"></p>
+
+  <div class="board" id="board">
+    <div class="cell" data-i="0"></div>
+    <div class="cell" data-i="1"></div>
+    <div class="cell" data-i="2"></div>
+    <div class="cell" data-i="3"></div>
+    <div class="cell" data-i="4"></div>
+    <div class="cell" data-i="5"></div>
+    <div class="cell" data-i="6"></div>
+    <div class="cell" data-i="7"></div>
+    <div class="cell" data-i="8"></div>
+  </div>
+
+  <button class="play-again hidden" id="playAgain">▶ Play Again</button>
+</div>
+
+<script>
+// ── Win line combos ────────────────────────────────────────────────────────────
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let grid, playerTurn, over, thinkTimer, dotsTimer;
+let diff     = 'medium';
+let scores   = { you: 0, cpu: 0, draw: 0 };
+let darkMode = true;
+
+// ── DOM refs ──────────────────────────────────────────────────────────────────
+const cells     = [...document.querySelectorAll('.cell')];
+const statusEl  = document.getElementById('status');
+const playAgain = document.getElementById('playAgain');
+const sYou      = document.getElementById('sYou');
+const sDraw     = document.getElementById('sDraw');
+const sCPU      = document.getElementById('sCPU');
+const themeBtn  = document.getElementById('themeBtn');
+const confCnv   = document.getElementById('confetti');
+const cctx      = confCnv.getContext('2d');
+const spkCnv    = document.getElementById('sparkles');
+const sctx      = spkCnv.getContext('2d');
+
+// ── Minimax with alpha-beta pruning ───────────────────────────────────────────
+// Returns a score: positive = good for O (CPU), negative = good for X (player)
+function minimax(g, depth, isMax, alpha, beta) {
+  for (const [a, b, c] of LINES) {
+    if (g[a] && g[a] === g[b] && g[b] === g[c]) {
+      return g[a] === 'O' ? (10 - depth) : (depth - 10);
+    }
+  }
+  if (g.every(Boolean)) return 0;
+
+  if (isMax) {           // CPU (O) maximizes
+    let best = -Infinity;
+    for (let i = 0; i < 9; i++) {
+      if (!g[i]) {
+        g[i] = 'O';
+        best = Math.max(best, minimax(g, depth + 1, false, alpha, beta));
+        g[i] = null;
+        alpha = Math.max(alpha, best);
+        if (beta <= alpha) break; // prune
+      }
+    }
+    return best;
+  } else {               // Player (X) minimizes
+    let best = Infinity;
+    for (let i = 0; i < 9; i++) {
+      if (!g[i]) {
+        g[i] = 'X';
+        best = Math.min(best, minimax(g, depth + 1, true, alpha, beta));
+        g[i] = null;
+        beta = Math.min(beta, best);
+        if (beta <= alpha) break; // prune
+      }
+    }
+    return best;
+  }
+}
+
+function bestMoveHard(g) {
+  let best = -Infinity, move = -1;
+  for (let i = 0; i < 9; i++) {
+    if (!g[i]) {
+      g[i] = 'O';
+      const s = minimax(g, 0, false, -Infinity, Infinity);
+      g[i] = null;
+      if (s > best) { best = s; move = i; }
+    }
+  }
+  return move;
+}
+
+function randomMove(g) {
+  const empty = g.reduce((acc, v, i) => (v ? acc : [...acc, i]), []);
+  return empty[Math.floor(Math.random() * empty.length)];
+}
+
+function chooseCPUMove() {
+  const g = [...grid];
+  if (diff === 'easy')   return randomMove(g);
+  if (diff === 'hard')   return bestMoveHard(g);
+  // Medium: smart 50%, random 50%
+  return Math.random() < 0.5 ? bestMoveHard(g) : randomMove(g);
+}
+
+// ── Win / draw detection ───────────────────────────────────────────────────────
+function checkResult() {
+  for (const [a, b, c] of LINES) {
+    if (grid[a] && grid[a] === grid[b] && grid[b] === grid[c]) {
+      return { winner: grid[a], line: [a, b, c] };
+    }
+  }
+  if (grid.every(Boolean)) return { winner: null, line: [] };
+  return null; // still going
+}
+
+// ── Game functions ─────────────────────────────────────────────────────────────
+function init() {
+  clearTimeout(thinkTimer);
+  clearInterval(dotsTimer);
+  grid = Array(9).fill(null);
+  playerTurn = true;
+  over = false;
+  cells.forEach(c => { c.className = 'cell'; c.innerHTML = ''; });
+  playAgain.classList.add('hidden');
+  stopConfetti();
+  setStatus('Your turn');
+}
+
+function setStatus(html) { statusEl.innerHTML = html; }
+
+/* Lock all cells during CPU thinking or end of game */
+function lockBoard(on) {
+  cells.forEach(c => on ? c.classList.add('locked') : c.classList.remove('locked'));
+}
+
+function placeAt(i, player) {
+  grid[i] = player;
+  const cell = cells[i];
+  cell.classList.add('taken', player.toLowerCase());
+  cell.innerHTML = `<span class="mark">${player}</span>`;
+}
+
+function endGame(result) {
+  over = true;
+  lockBoard(true);
+  clearInterval(dotsTimer);
+
+  if (result.winner === 'X') {
+    result.line.forEach(j => cells[j].classList.add('winner'));
+    scores.you++;
+    setStatus('<span class="cx">You win!</span> 🎉');
+    launchConfetti();
+  } else if (result.winner === 'O') {
+    result.line.forEach(j => cells[j].classList.add('winner'));
+    scores.cpu++;
+    setStatus('<span class="co">Computer wins!</span>');
+  } else {
+    scores.draw++;
+    setStatus("It's a draw! 🤝");
+  }
+
+  refreshScore();
+  setTimeout(() => playAgain.classList.remove('hidden'), 580);
+}
+
+function handlePlayerClick(i) {
+  if (over || !playerTurn || cells[i].classList.contains('taken') || cells[i].classList.contains('locked')) return;
+
+  placeAt(i, 'X');
+  const result = checkResult();
+  if (result) { endGame(result); return; }
+
+  // Hand off to CPU
+  playerTurn = false;
+  lockBoard(true);
+
+  // Animated "thinking..." dots
+  let dots = 0;
+  clearInterval(dotsTimer);
+  const updateDots = () => {
+    dots = (dots % 3) + 1;
+    statusEl.textContent = 'Computer is thinking' + '.'.repeat(dots);
+  };
+  updateDots();
+  dotsTimer = setInterval(updateDots, 380);
+
+  const delay = diff === 'easy' ? 350 : diff === 'medium' ? 420 : 500;
+  thinkTimer = setTimeout(() => {
+    clearInterval(dotsTimer);
+    if (over) return;
+
+    const move = chooseCPUMove();
+    placeAt(move, 'O');
+    lockBoard(false); // unlock before checking so endGame can re-lock
+    const r2 = checkResult();
+    if (r2) { endGame(r2); return; }
+
+    playerTurn = true;
+    setStatus('Your turn');
+  }, delay);
+}
+
+function refreshScore() {
+  sYou.textContent  = scores.you;
+  sDraw.textContent = scores.draw;
+  sCPU.textContent  = scores.cpu;
+}
+
+// ── Difficulty buttons ─────────────────────────────────────────────────────────
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    diff = btn.dataset.diff;
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    init(); // restart on difficulty change
+  });
+});
+
+// ── Confetti ───────────────────────────────────────────────────────────────────
+let parts = [], rafConf;
+
+function launchConfetti() {
+  confCnv.width = innerWidth; confCnv.height = innerHeight;
+  parts = Array.from({ length: 160 }, () => ({
+    x:     Math.random() * innerWidth,
+    y:     -Math.random() * innerHeight * 0.4,
+    r:     Math.random() * 7 + 3,
+    vy:    Math.random() * 2.8 + 1.4,
+    vx:    (Math.random() - 0.5) * 1.8,
+    rot:   Math.random() * Math.PI * 2,
+    rotV:  (Math.random() - 0.5) * 0.18,
+    color: ['#ff6b9d','#ffa8cc','#a855f7','#c084fc','#818cf8','#f9a8d4'][Math.floor(Math.random() * 6)],
+    rect:  Math.random() > 0.45,
+    alpha: 1
+  }));
+  cancelAnimationFrame(rafConf);
+  drawConfetti();
+}
+
+function drawConfetti() {
+  cctx.clearRect(0, 0, confCnv.width, confCnv.height);
+  let alive = false;
+  parts.forEach(p => {
+    p.y += p.vy; p.x += p.vx; p.rot += p.rotV;
+    if (p.y >= confCnv.height) p.alpha = Math.max(0, p.alpha - 0.05);
+    if (p.alpha <= 0) return;
+    alive = true;
+    cctx.save();
+    cctx.globalAlpha = p.alpha;
+    cctx.translate(p.x, p.y);
+    cctx.rotate(p.rot);
+    cctx.fillStyle = p.color;
+    if (p.rect) {
+      cctx.fillRect(-p.r / 2, -p.r * 0.35, p.r, p.r * 0.7);
+    } else {
+      cctx.beginPath(); cctx.arc(0, 0, p.r / 2, 0, Math.PI * 2); cctx.fill();
+    }
+    cctx.restore();
+  });
+  if (alive) rafConf = requestAnimationFrame(drawConfetti);
+  else cctx.clearRect(0, 0, confCnv.width, confCnv.height);
+}
+
+function stopConfetti() {
+  cancelAnimationFrame(rafConf);
+  cctx.clearRect(0, 0, confCnv.width, confCnv.height);
+  parts = [];
+}
+
+// ── Background sparkle stars ───────────────────────────────────────────────────
+function resizeSparkle() { spkCnv.width = innerWidth; spkCnv.height = innerHeight; }
+resizeSparkle();
+
+const stars = Array.from({ length: 70 }, () => ({
+  x:      Math.random() * innerWidth,
+  y:      Math.random() * innerHeight,
+  r:      Math.random() * 1.8 + 0.4,
+  alpha:  Math.random(),
+  dAlpha: (Math.random() * 0.007 + 0.002) * (Math.random() < 0.5 ? 1 : -1),
+  vy:     Math.random() * 0.18 + 0.04,
+}));
+
+(function animateStars() {
+  sctx.clearRect(0, 0, spkCnv.width, spkCnv.height);
+  stars.forEach(s => {
+    s.alpha += s.dAlpha;
+    if (s.alpha > 1 || s.alpha < 0) s.dAlpha *= -1;
+    s.y -= s.vy;
+    if (s.y < -2) { s.y = spkCnv.height + 2; s.x = Math.random() * spkCnv.width; }
+    sctx.beginPath();
+    sctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    sctx.fillStyle = `rgba(255,255,255,${Math.max(0, s.alpha)})`;
+    sctx.fill();
+  });
+  requestAnimationFrame(animateStars);
+})();
+
+// ── Theme toggle ───────────────────────────────────────────────────────────────
+themeBtn.addEventListener('click', () => {
+  darkMode = !darkMode;
+  document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
+  themeBtn.textContent = darkMode ? '🌙' : '☀️';
+});
+
+// ── Wire up cells and Play Again ───────────────────────────────────────────────
+cells.forEach((c, i) => c.addEventListener('click', () => handlePlayerClick(i)));
+playAgain.addEventListener('click', init);
+
+window.addEventListener('resize', () => {
+  resizeSparkle();
+  if (parts.length) { confCnv.width = innerWidth; confCnv.height = innerHeight; }
+});
+
+// ── Start ──────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
